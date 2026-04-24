@@ -459,10 +459,6 @@ Get started by exploring the following resources:
 - [AgentCore Gateway documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/agentcore.html)
 - [Cedar policy language reference](https://docs.cedarpolicy.com/)
 - [Claude Code MCP documentation](https://docs.anthropic.com/en/docs/claude-code/mcp)
-- [Simplify MCP server management with Amazon Bedrock AgentCore](https://aws.amazon.com/blogs/machine-learning/) (related blog post)
-- [Demo repository on GitHub](https://github.com/build-on-aws/demo-centralized-mcp-server)
-- [AWS re:Post — Amazon Bedrock community](https://repost.aws/tags/TAi2tbZBkMTl-Hy3y-Y0sWJg/amazon-bedrock)
 
-For more information about MCP server patterns on AWS, refer to the [AgentCore Getting Started Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/agentcore-getting-started.html).
 
 
