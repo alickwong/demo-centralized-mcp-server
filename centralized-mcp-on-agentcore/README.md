@@ -462,7 +462,7 @@ Key takeaways:
 
 - **Centralize access control at the gateway layer.** By moving authentication and authorization out of individual backends, you reduce code duplication and create a single point of policy enforcement. Backend services can focus on business logic with zero access control code.
 - **Use Cedar policies for fine-grained tool access.** Cedar's principal-action-resource model maps naturally to the MCP tool discovery and invocation flow. You can control which users see which tools, and constrain tool inputs with `when` clauses for contextual authorization.
-- **Connect AI coding assistants with native OAuth.** Claude Code's built-in MCP OAuth support enables browser-based PKCE authentication flows without custom token management. This provides a production-ready pattern for connecting AI agents to protected enterprise tools.
+- **Connect AI coding assistants with native OAuth.** Claude Code's built-in MCP OAuth support enables browser-based PKCE authentication flows without custom token management. This demonstrates a pattern that can serve as a starting point for connecting AI agents to protected enterprise tools — additional security review, hardening, and testing are required before production use.
 - **Discover tools through a managed Registry.** The AgentCore Registry provides a governed catalog where teams publish tools and agents discover them through natural language search — enabling a self-service "discover → install → use" flow without hardcoded tool lists.
 
 Get started by exploring the following resources:
