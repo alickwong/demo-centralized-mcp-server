@@ -21,7 +21,7 @@ POLICY_DATA = {
         "premium_monthly": "$220",
         "effective_date": "2025-03-15",
         "expiry_date": "2026-03-15",
-        "property": "42 Harbour St, Sydney NSW 2000",
+        "property": "123 Example Street, Sampleville NSW 2000",
     },
     "POL-10103": {
         "policy_number": "POL-10103",
