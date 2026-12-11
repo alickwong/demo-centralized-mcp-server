@@ -106,7 +106,7 @@ def lambda_handler(event, context):
 
     policies = {
         "POL-10042": {
-            "holder": "Sarah Chen",
+            "holder": "Paulo Santos",
             "type": "Homeowners",
             "coverage_limit": 750000,
             "status": "Active"
@@ -325,7 +325,7 @@ After authentication, Claude Code displays only the tools your Cedar policies al
 You can test the connection by asking Claude Code to look up an insurance policy:
 
 ```
-> Look up policy POL-10042 for Sarah Chen
+> Look up policy POL-10042 for Paulo Santos
 
 Claude Code calls the lookup_policy tool via the AgentCore Gateway
 and returns the policy details: Homeowners coverage, $750,000 limit, Active status.
