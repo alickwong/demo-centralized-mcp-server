@@ -1,8 +1,10 @@
 # Build a centralized MCP server gateway with Amazon Bedrock AgentCore
 
-Organizations that build a centralized Model Context Protocol (MCP) server gateway with Amazon Bedrock AgentCore can unify authentication and authorization across multiple tool backends in a single managed endpoint. Without this approach, managing access control for each MCP server becomes a significant operational challenge as the number of tools grows. Development teams find themselves embedding access control logic into individual backends, duplicating OAuth token validation across services, and struggling to maintain consistent security policies.
+When working with multiple Model Context Protocol (MCP) servers, managing authentication and authorization for each backend can become complex. As the number of tools grows, development teams often find themselves embedding access control logic into individual backends, duplicating OAuth token validation across services, and struggling to maintain consistent security policies — whether building a proof-of-concept or an enterprise solution.
 
-[Amazon Bedrock AgentCore](https://aws.amazon.com/bedrock/agentcore/) Gateway addresses this challenge by providing a managed MCP proxy that centralizes authentication, authorization, and tool routing in a single endpoint. With AgentCore Gateway, you can connect [AWS Lambda](https://aws.amazon.com/lambda/) functions as tool backends behind one gateway that enforces [Cedar](https://www.cedarpolicy.com/) policies for fine-grained access control.
+[Amazon Bedrock AgentCore](https://aws.amazon.com/bedrock/agentcore/) provides a centralized gateway that simplifies this challenge by unifying authentication and authorization across multiple tool backends in a single managed endpoint.
+
+With AgentCore Gateway, you can connect [AWS Lambda](https://aws.amazon.com/lambda/) functions as tool backends behind one managed MCP proxy that enforces [Cedar](https://www.cedarpolicy.com/) policies for fine-grained access control — centralizing authentication, authorization, and tool routing in one place.
 
 In this post, we walk through four Jupyter notebooks that progressively build a complete, working demo:
 
@@ -16,10 +18,20 @@ In this post, we walk through four Jupyter notebooks that progressively build a 
 Before you begin, you need the following:
 
 - An AWS account with permissions to create Lambda functions, IAM roles, and AgentCore resources
-- [Terraform](https://www.terraform.io/) v1.5 or later installed
-- An [Okta](https://www.okta.com/) developer account (or compatible OIDC provider) with an authorization server configured
-- Python 3.12 or later with `boto3` and the AgentCore SDK installed
-- Claude Code installed on your local machine
+- [Terraform](https://www.terraform.io/) (infrastructure-as-code tool) v1.5 or later installed
+- An [Okta](https://www.okta.com/) developer account (free identity provider for OAuth authentication) or compatible OIDC provider, with an authorization server configured
+- Python 3.12 or later with [boto3](https://boto3.amazonaws.com/v1/documentation/api/latest/index.html) (the AWS SDK for Python) and the [AgentCore SDK](https://docs.aws.amazon.com/bedrock/latest/userguide/agentcore.html) installed
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (Anthropic's AI coding assistant CLI) installed on your local machine
+
+### Getting started resources
+
+If you're new to any of the prerequisites, the following resources can help:
+
+- **New to AWS?** Start with the [AWS Getting Started Guide](https://aws.amazon.com/getting-started/)
+- **Need to learn Terraform?** See [Terraform tutorials](https://developer.hashicorp.com/terraform/tutorials)
+- **New to Okta or OIDC?** See [Okta Developer Getting Started](https://developer.okta.com/docs/guides/)
+- **Setting up Python?** See [Python installation guide](https://www.python.org/about/gettingstarted/)
+- **Installing Claude Code?** See [Claude Code quickstart](https://docs.anthropic.com/en/docs/claude-code/overview)
 
 ## Solution overview
 
@@ -59,7 +71,7 @@ The preceding figure illustrates the following workflow:
 4. If permitted, the gateway routes the request to the appropriate Lambda function target
 5. The Lambda function processes the request and returns results through the gateway to the client
 
-The key benefit of this architecture is that individual backends contain zero access control logic. Authentication and authorization are handled entirely at the gateway layer through Cedar policies.
+The key benefit of this architecture is that individual backends contain zero access control logic. This means each backend service focuses solely on its business logic, while the gateway handles all authentication and authorization decisions centrally, reducing code duplication and security complexity.
 
 ## Step 1: Configure the identity provider (`00_okta_setup.ipynb`)
 
@@ -69,7 +81,7 @@ This notebook automates the following setup:
 
 - **Custom scopes and claims** — Adds a `groups` scope and a `client_id` claim to the default authorization server. The `client_id` claim is essential because AgentCore Gateway checks the `allowedClients` list against this claim, and Okta uses `cid` by default.
 - **SPA application for Claude Code** — Creates a public client (Single Page Application) configured for Authorization Code + PKCE. Claude Code uses this app to authenticate without a client secret. The resulting `OKTA_SPA_CLIENT_ID` is written to `.env` for subsequent notebooks.
-- **Demo users and groups** — Creates two users (Alice in the `analysts` group, Bob in the `finance-admins` group) that map to Cedar policy principals in later steps.
+- **Demo users and groups** — Creates two users (Alex in the `analysts` group, Jordan in the `finance-admins` group) that map to Cedar policy principals in later steps.
 
 After running this notebook, your `.env` file contains `OKTA_DOMAIN`, `OKTA_SPA_CLIENT_ID`, and demo user credentials — everything needed by the remaining notebooks.
 
@@ -94,7 +106,7 @@ def lambda_handler(event, context):
 
     policies = {
         "POL-10042": {
-            "holder": "Sarah Chen",
+            "holder": "Paulo Santos",
             "type": "Homeowners",
             "coverage_limit": 750000,
             "status": "Active"
@@ -205,7 +217,7 @@ This policy uses `principal is AgentCore::OAuthUser` (without a specific identif
 
 ```cedar
 permit(
-    principal == AgentCore::OAuthUser::"bob@example.com",
+    principal == AgentCore::OAuthUser::"jordan@example.com",
     action in [
         AgentCore::Action::"ClaimsData",
         AgentCore::Action::"ClaimsData___query_claims"
@@ -214,13 +226,13 @@ permit(
 );
 ```
 
-With this policy, only Bob can see and invoke the ClaimsData tool. Other authenticated users do not see this tool in the tool discovery response — the gateway filters it from the tool list entirely.
+With this policy, only Jordan can see and invoke the ClaimsData tool. Other authenticated users do not see this tool in the tool discovery response — the gateway filters it from the tool list entirely.
 
 **Pattern 3 — Contextual constraints on tool inputs.** Restrict a user's queries to claims below a specific dollar amount:
 
 ```cedar
 permit(
-    principal == AgentCore::OAuthUser::"alice@example.com",
+    principal == AgentCore::OAuthUser::"alex@example.com",
     action == AgentCore::Action::"ClaimsData___query_claims",
     resource == AgentCore::Gateway::"<gateway-arn>"
 )
@@ -230,7 +242,7 @@ when {
 };
 ```
 
-The `when` clause inspects the tool's input parameters at invocation time. If Alice calls `query_claims` with a `max_amount` value exceeding 100,000 or omits the parameter entirely, the gateway denies the request before it reaches the Lambda function. This is the same tool, same gateway — Cedar dynamically controls *what values* you can pass, not just whether you can call the tool.
+The `when` clause inspects the tool's input parameters at invocation time. If Alex calls `query_claims` with a `max_amount` value exceeding 100,000 or omits the parameter entirely, the gateway denies the request before it reaches the Lambda function. This is the same tool, same gateway — Cedar dynamically controls *what values* you can pass, not just whether you can call the tool.
 
 ### Cedar entity model
 
@@ -238,7 +250,7 @@ The following table describes how the gateway maps JWT claims and MCP concepts t
 
 | Cedar Entity | Maps From | Example |
 |---|---|---|
-| Principal | JWT `sub` claim | `AgentCore::OAuthUser::"bob@example.com"` |
+| Principal | JWT `sub` claim | `AgentCore::OAuthUser::"jordan@example.com"` |
 | Action (target) | Gateway target name | `AgentCore::Action::"PolicyLookup"` |
 | Action (tool) | Target + tool name | `AgentCore::Action::"PolicyLookup___lookup_policy"` |
 | Resource | Gateway ARN | `AgentCore::Gateway::"arn:aws:bedrock-agentcore:..."` |
@@ -306,14 +318,14 @@ After authentication, Claude Code displays only the tools your Cedar policies al
 
 | Login as | Tools visible | ClaimsData access |
 |----------|--------------|-------------------|
-| **Alice** (analysts group) | `PolicyLookup___lookup_policy` | Blocked — no Cedar permit |
-| **Bob** (finance-admins group) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Full access |
+| **Alex** (analysts group) | `PolicyLookup___lookup_policy` | Blocked — no Cedar permit |
+| **Jordan** (finance-admins group) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Full access |
 | **Contextual user** (configured in `.env`) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Only when `max_amount` is within the Cedar threshold |
 
 You can test the connection by asking Claude Code to look up an insurance policy:
 
 ```
-> Look up policy POL-10042 for Sarah Chen
+> Look up policy POL-10042 for Paulo Santos
 
 Claude Code calls the lookup_policy tool via the AgentCore Gateway
 and returns the policy details: Homeowners coverage, $750,000 limit, Active status.
@@ -450,7 +462,7 @@ Key takeaways:
 
 - **Centralize access control at the gateway layer.** By moving authentication and authorization out of individual backends, you reduce code duplication and create a single point of policy enforcement. Backend services can focus on business logic with zero access control code.
 - **Use Cedar policies for fine-grained tool access.** Cedar's principal-action-resource model maps naturally to the MCP tool discovery and invocation flow. You can control which users see which tools, and constrain tool inputs with `when` clauses for contextual authorization.
-- **Connect AI coding assistants with native OAuth.** Claude Code's built-in MCP OAuth support enables browser-based PKCE authentication flows without custom token management. This provides a production-ready pattern for connecting AI agents to protected enterprise tools.
+- **Connect AI coding assistants with native OAuth.** Claude Code's built-in MCP OAuth support enables browser-based PKCE authentication flows without custom token management. This demonstrates a pattern that can serve as a starting point for connecting AI agents to protected enterprise tools — additional security review, hardening, and testing are required before production use.
 - **Discover tools through a managed Registry.** The AgentCore Registry provides a governed catalog where teams publish tools and agents discover them through natural language search — enabling a self-service "discover → install → use" flow without hardcoded tool lists.
 
 Get started by exploring the following resources:
@@ -459,10 +471,6 @@ Get started by exploring the following resources:
 - [AgentCore Gateway documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/agentcore.html)
 - [Cedar policy language reference](https://docs.cedarpolicy.com/)
 - [Claude Code MCP documentation](https://docs.anthropic.com/en/docs/claude-code/mcp)
-- [Simplify MCP server management with Amazon Bedrock AgentCore](https://aws.amazon.com/blogs/machine-learning/) (related blog post)
-- [Demo repository on GitHub](https://github.com/build-on-aws/demo-centralized-mcp-server)
-- [AWS re:Post — Amazon Bedrock community](https://repost.aws/tags/TAi2tbZBkMTl-Hy3y-Y0sWJg/amazon-bedrock)
 
-For more information about MCP server patterns on AWS, refer to the [AgentCore Getting Started Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/agentcore-getting-started.html).
 
 
