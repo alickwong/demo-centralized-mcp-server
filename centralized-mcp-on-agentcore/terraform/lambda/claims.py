@@ -21,7 +21,7 @@ CLAIMS_DATA = {
     "CLM-2025-0023": {
         "claim_id": "CLM-2025-0023",
         "policy_number": "POL-10078",
-        "holder": "Mary Major",
+        "holder": "Zhang Wei",
         "type": "Home - Storm Damage",
         "status": "In Progress",
         "amount_claimed": 45000,
@@ -34,7 +34,7 @@ CLAIMS_DATA = {
     "CLM-2025-0067": {
         "claim_id": "CLM-2025-0067",
         "policy_number": "POL-10156",
-        "holder": "Zhang Wei",
+        "holder": "Terry Whitlock",
         "type": "Business - Property Damage",
         "status": "Under Investigation",
         "amount_claimed": 89500,
@@ -47,7 +47,7 @@ CLAIMS_DATA = {
     "CLM-2025-0112": {
         "claim_id": "CLM-2025-0112",
         "policy_number": "POL-10078",
-        "holder": "Mary Major",
+        "holder": "Zhang Wei",
         "type": "Home - Water Damage",
         "status": "In Progress",
         "amount_claimed": 185000,
@@ -60,7 +60,7 @@ CLAIMS_DATA = {
     "CLM-2025-0134": {
         "claim_id": "CLM-2025-0134",
         "policy_number": "POL-10156",
-        "holder": "Zhang Wei",
+        "holder": "Terry Whitlock",
         "type": "Business - Liability",
         "status": "Under Review",
         "amount_claimed": 250000,
