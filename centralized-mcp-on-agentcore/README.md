@@ -81,7 +81,7 @@ This notebook automates the following setup:
 
 - **Custom scopes and claims** — Adds a `groups` scope and a `client_id` claim to the default authorization server. The `client_id` claim is essential because AgentCore Gateway checks the `allowedClients` list against this claim, and Okta uses `cid` by default.
 - **SPA application for Claude Code** — Creates a public client (Single Page Application) configured for Authorization Code + PKCE. Claude Code uses this app to authenticate without a client secret. The resulting `OKTA_SPA_CLIENT_ID` is written to `.env` for subsequent notebooks.
-- **Demo users and groups** — Creates two users (Alex in the `analysts` group, Jordan in the `finance-admins` group) that map to Cedar policy principals in later steps.
+- **Demo users and groups** — Creates two users (Diego Ramirez in the `analysts` group, Mary Major in the `finance-admins` group) that map to Cedar policy principals in later steps.
 
 After running this notebook, your `.env` file contains `OKTA_DOMAIN`, `OKTA_SPA_CLIENT_ID`, and demo user credentials — everything needed by the remaining notebooks.
 
@@ -217,7 +217,7 @@ This policy uses `principal is AgentCore::OAuthUser` (without a specific identif
 
 ```cedar
 permit(
-    principal == AgentCore::OAuthUser::"jordan@example.com",
+    principal == AgentCore::OAuthUser::"mary_major@example.com",
     action in [
         AgentCore::Action::"ClaimsData",
         AgentCore::Action::"ClaimsData___query_claims"
@@ -226,13 +226,13 @@ permit(
 );
 ```
 
-With this policy, only Jordan can see and invoke the ClaimsData tool. Other authenticated users do not see this tool in the tool discovery response — the gateway filters it from the tool list entirely.
+With this policy, only Mary Major can see and invoke the ClaimsData tool. Other authenticated users do not see this tool in the tool discovery response — the gateway filters it from the tool list entirely.
 
 **Pattern 3 — Contextual constraints on tool inputs.** Restrict a user's queries to claims below a specific dollar amount:
 
 ```cedar
 permit(
-    principal == AgentCore::OAuthUser::"alex@example.com",
+    principal == AgentCore::OAuthUser::"diego_ramirez@example.com",
     action == AgentCore::Action::"ClaimsData___query_claims",
     resource == AgentCore::Gateway::"<gateway-arn>"
 )
@@ -242,7 +242,7 @@ when {
 };
 ```
 
-The `when` clause inspects the tool's input parameters at invocation time. If Alex calls `query_claims` with a `max_amount` value exceeding 100,000 or omits the parameter entirely, the gateway denies the request before it reaches the Lambda function. This is the same tool, same gateway — Cedar dynamically controls *what values* you can pass, not just whether you can call the tool.
+The `when` clause inspects the tool's input parameters at invocation time. If Diego Ramirez calls `query_claims` with a `max_amount` value exceeding 100,000 or omits the parameter entirely, the gateway denies the request before it reaches the Lambda function. This is the same tool, same gateway — Cedar dynamically controls *what values* you can pass, not just whether you can call the tool.
 
 ### Cedar entity model
 
@@ -250,7 +250,7 @@ The following table describes how the gateway maps JWT claims and MCP concepts t
 
 | Cedar Entity | Maps From | Example |
 |---|---|---|
-| Principal | JWT `sub` claim | `AgentCore::OAuthUser::"jordan@example.com"` |
+| Principal | JWT `sub` claim | `AgentCore::OAuthUser::"mary_major@example.com"` |
 | Action (target) | Gateway target name | `AgentCore::Action::"PolicyLookup"` |
 | Action (tool) | Target + tool name | `AgentCore::Action::"PolicyLookup___lookup_policy"` |
 | Resource | Gateway ARN | `AgentCore::Gateway::"arn:aws:bedrock-agentcore:..."` |
@@ -318,8 +318,8 @@ After authentication, Claude Code displays only the tools your Cedar policies al
 
 | Login as | Tools visible | ClaimsData access |
 |----------|--------------|-------------------|
-| **Alex** (analysts group) | `PolicyLookup___lookup_policy` | Blocked — no Cedar permit |
-| **Jordan** (finance-admins group) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Full access |
+| **Diego Ramirez** (analysts group) | `PolicyLookup___lookup_policy` | Blocked — no Cedar permit |
+| **Mary Major** (finance-admins group) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Full access |
 | **Contextual user** (configured in `.env`) | `PolicyLookup___lookup_policy` + `ClaimsData___query_claims` | Only when `max_amount` is within the Cedar threshold |
 
 You can test the connection by asking Claude Code to look up an insurance policy:
