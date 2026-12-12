@@ -81,11 +81,25 @@ This notebook automates the following setup:
 
 - **Custom scopes and claims** — Adds a `groups` scope and a `client_id` claim to the default authorization server. The `client_id` claim is essential because AgentCore Gateway checks the `allowedClients` list against this claim, and Okta uses `cid` by default.
 - **SPA application for Claude Code** — Creates a public client (Single Page Application) configured for Authorization Code + PKCE. Claude Code uses this app to authenticate without a client secret. The resulting `OKTA_SPA_CLIENT_ID` is written to `.env` for subsequent notebooks.
-- **Demo users and groups** — Creates two users (Diego Ramirez in the `analysts` group, Mary Major in the `finance-admins` group) that map to Cedar policy principals in later steps.
+- **Demo users and groups** — Creates three users that map to Cedar policy principals in later steps: Diego Ramirez and John Doe in the `analysts` group, and Mary Major in the `finance-admins` group.
 
 After running this notebook, your `.env` file contains `OKTA_DOMAIN`, `OKTA_SPA_CLIENT_ID`, and demo user credentials — everything needed by the remaining notebooks.
 
 > **Note:** This notebook requires an Okta API token with admin access. For production environments, use scoped OAuth 2.0 service apps instead of API tokens and store secrets in a secrets manager.
+
+### Two setup details worth knowing
+
+**Email domain.** A free Okta org rejects any user whose email domain differs from the org creator's, with `E0000001 — In a free org, the email and secondary email domain must match the email domain of the org creator`. Set `DEMO_EMAIL_DOMAIN` in `.env` to that domain. If you leave it unset, the notebook infers it from the existing org members and falls back to `OKTA_DOMAIN`, which is correct for paid orgs.
+
+**App authentication policy.** The demo signs in with a username and password. Okta binds new OIDC apps to the shared system policy **Any two factors**, so on a fresh trial org that sign-in stops at an Okta Verify enrollment screen and no token is issued. Either enroll Okta Verify once for each demo user, or scope a password-only policy to this app alone:
+
+```
+POST /api/v1/policies                      # type: ACCESS_POLICY
+POST /api/v1/policies/{policyId}/rules     # factorMode 1FA, knowledge: password
+PUT  /api/v1/apps/{appId}/policies/{policyId}
+```
+
+Create a new policy rather than editing **Any two factors**, which other apps share. The password-only route lowers authentication strength for that app, which is a reasonable trade in a throwaway trial org and the wrong trade anywhere real. The notebook does not change your authentication policy either way.
 
 ## Step 2: Deploy infrastructure and create the gateway (`01_agentcore_setup.ipynb`)
 
