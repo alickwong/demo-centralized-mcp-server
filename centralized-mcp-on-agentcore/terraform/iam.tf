@@ -39,7 +39,7 @@ resource "aws_iam_role" "gateway" {
 
 data "aws_iam_policy_document" "gateway_invoke_lambda" {
   statement {
-    actions   = ["lambda:InvokeFunction"]
+    actions = ["lambda:InvokeFunction"]
     resources = [
       aws_lambda_function.policy_lookup.arn,
       aws_lambda_function.claims.arn,
